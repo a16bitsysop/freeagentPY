@@ -3,6 +3,7 @@ Base class the other class inherit from
 """
 
 import secrets
+import time
 from typing import Any, Dict, List, Optional
 from webbrowser import open as open_browser
 
@@ -13,6 +14,7 @@ from .utils import make_dataclass_from_dict, serialize_for_api, singularize
 
 DEFAULT_API_BASE_URL = "https://api.freeagent.com/v2/"
 OAUTH_CALLBACK_PATH = "/callback"
+MAX_RATE_LIMIT_RETRIES = 3
 
 
 class FreeAgentBase:
@@ -113,6 +115,26 @@ class FreeAgentBase:
         print(f"✅ Authenticated with FreeAgent! User info: {first_name} {last_name}")
         print()
 
+    def _request(self, method: str, url: str, **kwargs: Any) -> Any:
+        """
+        Send a request, waiting as long as freeagent asks when rate limited
+
+        :param method: session method to call: get, put or post
+        :param url: complete url for the request
+
+        :return: the response, still a 429 if the retries ran out
+        """
+        send = getattr(self.session, method)
+        response = send(url, **kwargs)
+        for _ in range(MAX_RATE_LIMIT_RETRIES):
+            if response.status_code != 429:
+                break
+            delay = int(response.headers["Retry-After"])
+            print(f"⏳ FreeAgent rate limit reached, waiting {delay} seconds")
+            time.sleep(delay)
+            response = send(url, **kwargs)
+        return response
+
     def serialize_for_api(self, obj) -> Dict[str, Any]:
         """
         Convert dataclasses or dicts with Decimal, date, etc. into plain API-compatible dicts
@@ -142,7 +164,7 @@ class FreeAgentBase:
         params["per_page"] = per_page
         params["page"] = 1
 
-        response = self.session.get(self.api_base_url + endpoint, params=params)
+        response = self._request("get", self.api_base_url + endpoint, params=params)
         response.raise_for_status()
         json_data = response.json()
 
@@ -164,7 +186,9 @@ class FreeAgentBase:
             page = 2
             while True:
                 params["page"] = page
-                response = self.session.get(self.api_base_url + endpoint, params=params)
+                response = self._request(
+                    "get", self.api_base_url + endpoint, params=params
+                )
                 response.raise_for_status()
                 json_data = response.json()
 
@@ -197,7 +221,7 @@ class FreeAgentBase:
         :raises RuntimeError: if put request fails
         """
         payload = {root: updates}
-        response = self.session.put(url, json=payload)
+        response = self._request("put", url, json=payload)
         if response.status_code != 200:
             raise RuntimeError(f"PUT failed {response.status_code}: {response.text}")
 
@@ -212,7 +236,7 @@ class FreeAgentBase:
         :raises RuntimeError: if post request fails
         """
         data = {root: payload}
-        response = self.session.post(self.api_base_url + endpoint, json=data)
+        response = self._request("post", self.api_base_url + endpoint, json=data)
         if response.status_code not in (200, 201):
             raise RuntimeError(f"POST failed {response.status_code}: {response.text}")
         return response.json()

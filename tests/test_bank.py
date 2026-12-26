@@ -120,6 +120,34 @@ class BankAPITestCase(unittest.TestCase):
         self.api.explain_transaction(payload, dryrun=False)
         self.parent.post_api.assert_called_once()
 
+    def test_explain_transaction_uploads_attachment_separately(self):
+        """Test the attachment is posted to the new explanation's endpoint."""
+        base = self.parent.api_base_url
+        self.parent.post_api.return_value = {
+            "bank_transaction_explanation": {
+                "url": f"{base}bank_transaction_explanations/7"
+            }
+        }
+        payload = ExplanationPayload(
+            nominal_code="250",
+            dated_on=date(2026, 1, 1),
+            gross_value=Decimal("5.00"),
+            attachment={"file_name": "a.pdf"},
+        )
+
+        self.api.explain_transaction(payload, printout=False)
+
+        created, uploaded = self.parent.post_api.call_args_list
+        self.assertNotIn("attachment", created.args[2])
+        self.assertEqual(
+            uploaded.args,
+            (
+                "bank_transaction_explanations/7/attachments",
+                "attachments",
+                [{"file_name": "a.pdf"}],
+            ),
+        )
+
     def test_explain_update_dryrun(self):
         """Test dry-run mode for updating an explanation."""
         payload = DummyPayload()
@@ -223,6 +251,25 @@ class BankAPITestCase(unittest.TestCase):
         self.api.explain_transaction.assert_called_once_with(
             explanation_payload, printout=False, dryrun=True
         )
+
+    def test_explain_list_looks_up_shared_bank_transaction_once(self):
+        """Test items for the same bank transaction only fetch it once."""
+        self.api.explain_transaction = MagicMock()
+        mock_tx = MagicMock()
+        mock_tx.bank_transaction = {"bank_account": "http://bank/acc/1"}
+        self.parent.get_api.return_value = [mock_tx]
+        self.parent.bank_account.get_name_by_uri.return_value = "Business Account"
+        payload = ExplanationPayload(
+            nominal_code="001",
+            dated_on="2023-01-01",
+            gross_value=100,
+            bank_transaction="https://api.freeagent.com/v2/bank_transactions/123",
+        )
+
+        self.api.explain_list([payload, payload, payload], dryrun=True)
+
+        self.parent.get_api.assert_called_once_with("bank_transactions/123")
+        self.assertEqual(self.api.explain_transaction.call_count, 3)
 
     def test_explain_list_with_separator(self):
         """Test explain_list with a custom separator."""

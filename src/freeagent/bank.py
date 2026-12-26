@@ -79,6 +79,42 @@ class BankAPI:
 
         return content_type
 
+    def _attachment_data(self, path: Path, description: str = None) -> dict:
+        """
+        Build the attachment entry freeagent expects for a file
+
+        :param path: path of the file to attach
+        :param description: optional description to use for the file on freeagent
+
+        :return: dict of the attachment
+        """
+        return {
+            "data": self._encode_file_base64(path),
+            "file_name": path.name,
+            "content_type": self._get_filetype(path),
+            "description": description or "Attachment",
+        }
+
+    def _upload_attachment(self, url: str, attachment: dict):
+        """
+        Upload an attachment to an existing explanation on freeagent
+
+        :param url: url of the bank transaction explanation
+        :param attachment: dict of the attachment
+        """
+        endpoint = url.removeprefix(self.parent.api_base_url)
+        self.parent.post_api(f"{endpoint}/attachments", "attachments", [attachment])
+
+    def add_attachment(self, url: str, path: Path, description: str = None):
+        """
+        Attach a file to an explanation which is already on freeagent
+
+        :param url: url attribute of the bank transaction explanation
+        :param path: path of the file to attach
+        :param description: optional description to use for the file on freeagent
+        """
+        self._upload_attachment(url, self._attachment_data(path, description))
+
     def attach_file_to_explanation(
         self, payload: ExplanationPayload, path: Path, description: str = None
     ):
@@ -96,15 +132,7 @@ class BankAPI:
         :param path: path of the file to attach
         :param description: optional description to use for the file on freeagent
         """
-        file_data = self._encode_file_base64(path)
-        file_type = self._get_filetype(path)
-
-        payload.attachment = {
-            "file_name": path.name,
-            "description": description or "Attachment",
-            "content_type": file_type,
-            "data": file_data,
-        }
+        payload.attachment = self._attachment_data(path, description)
 
     def explain_transaction(
         self, tx_obj: ExplanationPayload, printout: bool = True, dryrun: bool = False
@@ -117,15 +145,20 @@ class BankAPI:
         :param dryrun: if True then do not post to freeagent, only print details
         """
         json_data = serialize_for_api(tx_obj)
+        # attachments are ignored here, they have their own endpoint
+        attachment = json_data.pop("attachment", None)
 
         if printout:
             print(json_data.get("description"), json_data.get("gross_value"))
         if not dryrun:
-            self.parent.post_api(
+            response = self.parent.post_api(
                 "bank_transaction_explanations",
                 "bank_transaction_explanation",
                 json_data,
             )
+            if attachment:
+                url = response["bank_transaction_explanation"]["url"]
+                self._upload_attachment(url, attachment)
 
     def explain_update(
         self,
@@ -143,11 +176,26 @@ class BankAPI:
         :param dryrun: if True then do not post to freeagent, only print details
         """
         json_data = serialize_for_api(tx_obj)
+        attachment = json_data.pop("attachment", None)
 
         if printout:
             print(json_data.get("description"), json_data.get("gross_value"))
         if not dryrun:
             self.parent.put_api(url, "bank_transaction_explanation", json_data)
+            if attachment:
+                self._upload_attachment(url, attachment)
+
+    def _transaction_account_name(self, url: str) -> str:
+        """
+        Return the name of the bank account holding a bank transaction
+
+        :param url: url of the bank transaction
+
+        :return: name of the bank account
+        """
+        bank_tx = self.parent.get_api(url.removeprefix(self.parent.api_base_url))
+        bank_uri = bank_tx[0].bank_transaction["bank_account"]
+        return self.parent.bank_account.get_name_by_uri(bank_uri)
 
     def explain_list(self, items: list, dryrun: bool = False, separator: str = None):
         """
@@ -165,6 +213,9 @@ class BankAPI:
         table.add_column("Category", style="yellow")
         table.add_column("Type", style="blue")
 
+        # new items usually share one bank transaction, so only look each up once
+        account_names = {}
+
         for item in items:
             if isinstance(item, UpdatePayload):
                 payload = item.payload
@@ -181,11 +232,11 @@ class BankAPI:
                 payload = item
                 desc = "New"
                 if payload.bank_transaction:
-                    bank_tx = self.parent.get_api(
-                        payload.bank_transaction.removeprefix(self.parent.api_base_url)
-                    )
-                    bank_uri = bank_tx[0].bank_transaction["bank_account"]
-                    update = self.parent.bank_account.get_name_by_uri(bank_uri)
+                    if payload.bank_transaction not in account_names:
+                        account_names[payload.bank_transaction] = (
+                            self._transaction_account_name(payload.bank_transaction)
+                        )
+                    update = account_names[payload.bank_transaction]
                     table.title = f"Explanation for {update} transaction"
                 self.explain_transaction(item, printout=False, dryrun=dryrun)
 

@@ -197,6 +197,31 @@ class FreeAgentBaseTestCase(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.api.post_api("bank_transactions", "bank_transaction", {})
 
+    def test_post_api_waits_when_rate_limited(self):
+        """Test a 429 is retried after the Retry-After delay."""
+        limited = MagicMock(status_code=429, headers={"Retry-After": "60"})
+        created = MagicMock(status_code=201)
+        self.api.session = MagicMock()
+        self.api.session.post.side_effect = [limited, created]
+
+        with patch("freeagent.base.time.sleep") as mock_sleep, patch("builtins.print"):
+            self.api.post_api("bank_transactions", "bank_transaction", {})
+
+        mock_sleep.assert_called_once_with(60)
+        self.assertEqual(self.api.session.post.call_count, 2)
+
+    def test_post_api_gives_up_when_still_rate_limited(self):
+        """Test a request that stays rate limited eventually fails."""
+        limited = MagicMock(status_code=429, headers={"Retry-After": "1"}, text="")
+        self.api.session = MagicMock()
+        self.api.session.post.return_value = limited
+
+        with patch("freeagent.base.time.sleep"), patch("builtins.print"):
+            with self.assertRaises(RuntimeError):
+                self.api.post_api("bank_transactions", "bank_transaction", {})
+
+        self.assertEqual(self.api.session.post.call_count, 4)
+
     @patch("freeagent.base.OAuth2Session.get")
     def test_authenticate_with_existing_token(self, mock_get):
         """Test authenticate with a stored token uses no browser flow."""
