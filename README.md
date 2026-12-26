@@ -40,6 +40,23 @@ paypal_id = freeagent_client.bank_account.get_first_paypal_id()
 paypal_data = freeagent_client.bank.get_unexplained_transactions(paypal_id)
 ```
 
+## Logging
+
+Messages are sent to the standard `logging` module, using loggers under the
+`freeagent` name. The library adds no handlers, so configure logging in your
+application to see them:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+```
+
+If no handlers are configured, info messages are printed instead, and warnings
+are written to stderr by `logging`.
+The table from `explain_list` is report output, so it is always printed to the
+console.
+
 ## Documentation
 
 Full documentation is available at  

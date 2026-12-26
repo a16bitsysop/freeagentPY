@@ -3,13 +3,16 @@ Unit tests for the utility functions in freeagent.utils.
 """
 
 # pylint: disable=protected-access, too-few-public-methods
+import logging
 import unittest
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
 from freeagent.utils import (
     _infer_type,
     list_to_dataclasses,
+    log_or_print,
     make_dataclass_from_dict,
     serialize_for_api,
     singularize,
@@ -135,6 +138,34 @@ class SerializeForApiTest(unittest.TestCase):
             {"amount": Decimal("1.50"), "dated_on": date(2023, 1, 1), "skip": None}
         )
         self.assertEqual(result, {"amount": "1.50", "dated_on": "2023-01-01"})
+
+
+class LogOrPrintTestCase(unittest.TestCase):
+    """
+    Unit tests for log_or_print
+    """
+
+    def test_logs_when_logging_is_set_up(self):
+        """Test the message is logged if there is a handler."""
+        logger = logging.getLogger("freeagent.test")
+        with (
+            self.assertLogs(logger, "INFO") as logs,
+            patch("builtins.print") as mock_print,
+        ):
+            log_or_print(logger, "%s %s", "a", 1)
+
+        self.assertEqual(logs.output, ["INFO:freeagent.test:a 1"])
+        mock_print.assert_not_called()
+
+    def test_prints_when_logging_is_not_set_up(self):
+        """Test the message is printed if there are no handlers."""
+        logger = MagicMock()
+        logger.hasHandlers.return_value = False
+        with patch("builtins.print") as mock_print:
+            log_or_print(logger, "%s %s", "a", 1)
+
+        mock_print.assert_called_once_with("a 1")
+        logger.info.assert_not_called()
 
 
 if __name__ == "__main__":

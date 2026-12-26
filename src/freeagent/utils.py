@@ -4,9 +4,24 @@ from dataclasses import asdict, is_dataclass, make_dataclass
 from decimal import Decimal
 from datetime import date, datetime
 from functools import lru_cache
+from logging import Logger
 from typing import Optional, Any
 import keyword
 import re
+
+
+def log_or_print(logger: Logger, message: str, *args: Any) -> None:
+    """
+    Log an info message, or print it if the application has not set up logging
+
+    :param logger: logger of the calling module
+    :param message: message with %s style placeholders
+    :param args: values for the placeholders
+    """
+    if logger.hasHandlers():
+        logger.info(message, *args, stacklevel=2)
+    else:
+        print(message % args)
 
 
 def _infer_type(value: Any) -> Any:

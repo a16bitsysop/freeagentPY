@@ -3,6 +3,7 @@ This module provides the BankAPI class to retrieve information
 about bank accounts on freeagent
 """
 
+import logging
 from base64 import b64encode
 from pathlib import Path
 
@@ -10,7 +11,9 @@ from rich.console import Console
 from rich.table import Table
 
 from .payload import ExplanationPayload, UpdatePayload
-from .utils import serialize_for_api
+from .utils import log_or_print, serialize_for_api
+
+logger = logging.getLogger(__name__)
 
 
 class BankAPI:
@@ -141,15 +144,20 @@ class BankAPI:
         Post the explanation to freeagent in the passed ExplanationPayload tx_obj
 
         :param tx_obj: ExplanationPayload to use
-        :param printout: Print out the description and gross value
-        :param dryrun: if True then do not post to freeagent, only print details
+        :param printout: Log the description and gross value
+        :param dryrun: if True then do not post to freeagent, only log details
         """
         json_data = serialize_for_api(tx_obj)
         # attachments are ignored here, they have their own endpoint
         attachment = json_data.pop("attachment", None)
 
         if printout:
-            print(json_data.get("description"), json_data.get("gross_value"))
+            log_or_print(
+                logger,
+                "%s %s",
+                json_data.get("description"),
+                json_data.get("gross_value"),
+            )
         if not dryrun:
             response = self.parent.post_api(
                 "bank_transaction_explanations",
@@ -172,14 +180,19 @@ class BankAPI:
 
         :param url: url attribute of the bank transaction explanation to change
         :param tx_obj: ExplanationPayload to use for updating the explanation
-        :param printout: Print out the description and gross value
-        :param dryrun: if True then do not post to freeagent, only print details
+        :param printout: Log the description and gross value
+        :param dryrun: if True then do not post to freeagent, only log details
         """
         json_data = serialize_for_api(tx_obj)
         attachment = json_data.pop("attachment", None)
 
         if printout:
-            print(json_data.get("description"), json_data.get("gross_value"))
+            log_or_print(
+                logger,
+                "%s %s",
+                json_data.get("description"),
+                json_data.get("gross_value"),
+            )
         if not dryrun:
             self.parent.put_api(url, "bank_transaction_explanation", json_data)
             if attachment:

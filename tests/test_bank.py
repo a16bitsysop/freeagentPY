@@ -172,27 +172,27 @@ class BankAPITestCase(unittest.TestCase):
         self.api.explain_update("url", payload, dryrun=False)
         self.parent.put_api.assert_called_once()
 
-    def test_explain_transaction_without_description_prints(self):
-        """Test printout works when the optional description is not set."""
+    def test_explain_transaction_without_description_logs(self):
+        """Test logging works when the optional description is not set."""
         payload = ExplanationPayload(
             nominal_code="250",
             dated_on=date(2026, 1, 1),
             gross_value=Decimal("5.00"),
         )
-        with patch("builtins.print") as mock_print:
+        with self.assertLogs("freeagent.bank", "INFO") as logs:
             self.api.explain_transaction(payload, printout=True, dryrun=True)
-        mock_print.assert_called_once_with(None, "5.00")
+        self.assertEqual(logs.output, ["INFO:freeagent.bank:None 5.00"])
 
-    def test_explain_update_without_description_prints(self):
-        """Test explain_update printout works when the description is not set."""
+    def test_explain_update_without_description_logs(self):
+        """Test explain_update logging works when the description is not set."""
         payload = ExplanationPayload(
             nominal_code="250",
             dated_on=date(2026, 1, 1),
             gross_value=Decimal("5.00"),
         )
-        with patch("builtins.print") as mock_print:
+        with self.assertLogs("freeagent.bank", "INFO") as logs:
             self.api.explain_update("url", payload, printout=True, dryrun=True)
-        mock_print.assert_called_once_with(None, "5.00")
+        self.assertEqual(logs.output, ["INFO:freeagent.bank:None 5.00"])
 
     def test_explain_list(self):
         """Test explain_list iterates and calls appropriate methods."""

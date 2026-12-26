@@ -2,6 +2,7 @@
 Base class the other class inherit from
 """
 
+import logging
 import secrets
 import time
 from typing import Any, Dict, List, Optional
@@ -10,11 +11,18 @@ from webbrowser import open as open_browser
 from requests_oauthlib import OAuth2Session
 
 from .oauth_callback import callback_port, receive_oauth_code, redirect_uri
-from .utils import make_dataclass_from_dict, serialize_for_api, singularize
+from .utils import (
+    log_or_print,
+    make_dataclass_from_dict,
+    serialize_for_api,
+    singularize,
+)
 
 DEFAULT_API_BASE_URL = "https://api.freeagent.com/v2/"
 OAUTH_CALLBACK_PATH = "/callback"
 MAX_RATE_LIMIT_RETRIES = 3
+
+logger = logging.getLogger(__name__)
 
 
 class FreeAgentBase:
@@ -79,7 +87,8 @@ class FreeAgentBase:
             auth_url, _ = oauth.authorization_url(
                 self.api_base_url + "approve_app", state=state
             )
-            print("🔐 Open this URL and authorise the app:", auth_url)
+            # warning so it is still shown if the application has not set up logging
+            logger.warning("🔐 Open this URL and authorise the app: %s", auth_url)
             open_browser(auth_url)
 
             auth_code = receive_oauth_code(state, port=port)
@@ -108,12 +117,16 @@ class FreeAgentBase:
             }
         )
 
-        # Get user info and print it
+        # Get user info and log it
         user_info = self.get_api("users/me")
         first_name = user_info[0].user["first_name"]
         last_name = user_info[0].user["last_name"]
-        print(f"✅ Authenticated with FreeAgent! User info: {first_name} {last_name}")
-        print()
+        log_or_print(
+            logger,
+            "✅ Authenticated with FreeAgent! User info: %s %s\n",
+            first_name,
+            last_name,
+        )
 
     def _request(self, method: str, url: str, **kwargs: Any) -> Any:
         """
@@ -130,7 +143,7 @@ class FreeAgentBase:
             if response.status_code != 429:
                 break
             delay = int(response.headers["Retry-After"])
-            print(f"⏳ FreeAgent rate limit reached, waiting {delay} seconds")
+            logger.warning("⏳ FreeAgent rate limit reached, waiting %s seconds", delay)
             time.sleep(delay)
             response = send(url, **kwargs)
         return response

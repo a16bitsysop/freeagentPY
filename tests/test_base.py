@@ -204,8 +204,13 @@ class FreeAgentBaseTestCase(unittest.TestCase):
         self.api.session = MagicMock()
         self.api.session.post.side_effect = [limited, created]
 
-        with patch("freeagent.base.time.sleep") as mock_sleep, patch("builtins.print"):
+        with (
+            patch("freeagent.base.time.sleep") as mock_sleep,
+            self.assertLogs("freeagent.base", "WARNING") as logs,
+        ):
             self.api.post_api("bank_transactions", "bank_transaction", {})
+
+        self.assertIn("waiting 60 seconds", logs.output[0])
 
         mock_sleep.assert_called_once_with(60)
         self.assertEqual(self.api.session.post.call_count, 2)
@@ -216,7 +221,7 @@ class FreeAgentBaseTestCase(unittest.TestCase):
         self.api.session = MagicMock()
         self.api.session.post.return_value = limited
 
-        with patch("freeagent.base.time.sleep"), patch("builtins.print"):
+        with patch("freeagent.base.time.sleep"):
             with self.assertRaises(RuntimeError):
                 self.api.post_api("bank_transactions", "bank_transaction", {})
 
@@ -233,8 +238,10 @@ class FreeAgentBaseTestCase(unittest.TestCase):
 
         token = {"access_token": "abc", "refresh_token": "def"}
         save_cb = MagicMock()
-        with patch("builtins.print"):
+        with self.assertLogs("freeagent.base", "INFO") as logs:
             self.api.authenticate("ident", "secret", save_cb, token)
+
+        self.assertIn("User info: Ada Lovelace", logs.output[0])
 
         self.assertIsNotNone(self.api.session)
         self.assertEqual(self.api.session.headers["Accept"], "application/json")
@@ -245,7 +252,7 @@ class FreeAgentBaseTestCase(unittest.TestCase):
         user = MagicMock(user={"first_name": "Ada", "last_name": "Lovelace"})
         save_cb = MagicMock()
         with (
-            patch("builtins.print"),
+            self.assertLogs("freeagent.base", "WARNING") as logs,
             patch("freeagent.base.open_browser"),
             patch(
                 "freeagent.base.receive_oauth_code", return_value="auth123"
@@ -261,13 +268,13 @@ class FreeAgentBaseTestCase(unittest.TestCase):
         mock_receive.assert_called_once()
         mock_fetch.assert_called_once()
         save_cb.assert_called_once_with({"access_token": "new"})
+        self.assertIn("approve_app", logs.output[0])
 
     def test_authenticate_loopback_honours_oauth_port(self):
         """Test that OAUTH_PORT sets the loopback port and the redirect URI."""
         user = MagicMock(user={"first_name": "Ada", "last_name": "Lovelace"})
         with (
             patch.dict("os.environ", {"OAUTH_PORT": "9000"}),
-            patch("builtins.print"),
             patch("freeagent.base.open_browser"),
             patch(
                 "freeagent.base.receive_oauth_code", return_value="auth123"
@@ -285,7 +292,6 @@ class FreeAgentBaseTestCase(unittest.TestCase):
     def test_authenticate_callback_timeout(self):
         """Test that a missing browser callback raises RuntimeError."""
         with (
-            patch("builtins.print"),
             patch("freeagent.base.open_browser"),
             patch("freeagent.base.receive_oauth_code", return_value=None),
             patch.object(self.api, "get_api") as mock_get_api,
