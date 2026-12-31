@@ -3,17 +3,19 @@
 #
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
-import os
-import sys
+"""Sphinx configuration for the freeagent documentation."""
 
-sys.path.insert(0, os.path.abspath("../../src"))  # so Sphinx can find the module
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path("../../src").resolve()))  # so Sphinx can find the module
 import freeagent
 
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = "freeagent"
-copyright = "2025, Duncan Bellamy"
+copyright = "2025, Duncan Bellamy"  # noqa: A001 - Sphinx reads this variable by name
 author = "Duncan Bellamy"
 release = freeagent.__version__
 
@@ -42,4 +44,3 @@ source_suffix = {
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "furo"
-# html_static_path = ["_static"]

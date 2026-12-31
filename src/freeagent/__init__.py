@@ -1,6 +1,4 @@
-"""
-Public class
-"""
+"""Public class."""
 
 try:
     from ._version import version as __version__
@@ -8,22 +6,33 @@ except ModuleNotFoundError:
     # _version.py is written when building dist
     __version__ = "0.0.0+local"
 
-from .base import DEFAULT_API_BASE_URL, FreeAgentBase
 from .bank import BankAPI
 from .bank_account import BankAccountAPI
+from .base import DEFAULT_API_BASE_URL, FreeAgentBase
 from .category import CategoryAPI
-from .transaction import TransactionAPI
 from .payload import ExplanationPayload, UpdatePayload
+from .transaction import TransactionAPI
+
+__all__ = [
+    "DEFAULT_API_BASE_URL",
+    "BankAPI",
+    "BankAccountAPI",
+    "CategoryAPI",
+    "ExplanationPayload",
+    "FreeAgent",
+    "FreeAgentBase",
+    "TransactionAPI",
+    "UpdatePayload",
+    "__version__",
+]
 
 
 class FreeAgent(FreeAgentBase):
-    """
-    The main public class
-    """
+    """The main public class."""
 
-    def __init__(self, api_base_url: str = DEFAULT_API_BASE_URL):
+    def __init__(self, api_base_url: str = DEFAULT_API_BASE_URL) -> None:
         """
-        Create the client
+        Create the client.
 
         :param api_base_url: the url to use for requests, defaults to normal but can be
             changed to sandbox

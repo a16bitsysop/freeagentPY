@@ -1,11 +1,11 @@
-"""
-Base class the other class inherit from
-"""
+"""Base class the other class inherit from."""
+
+from __future__ import annotations
 
 import logging
 import secrets
 import time
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 from webbrowser import open as open_browser
 
 from requests_oauthlib import OAuth2Session
@@ -18,41 +18,45 @@ from .utils import (
     singularize,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 DEFAULT_API_BASE_URL = "https://api.freeagent.com/v2/"
 OAUTH_CALLBACK_PATH = "/callback"
 MAX_RATE_LIMIT_RETRIES = 3
+HTTP_OK = 200
+HTTP_CREATED = 201
+HTTP_TOO_MANY_REQUESTS = 429
 
 logger = logging.getLogger(__name__)
 
 
 class FreeAgentBase:
-    """
-    Common functions used in other classes
-    """
+    """Common functions used in other classes."""
 
     def __init__(
         self,
         api_base_url: str = DEFAULT_API_BASE_URL,
-    ):
+    ) -> None:
         """
-        Initialize the base class
+        Initialize the base class.
 
         :param api_base_url: the url to use for requests, defaults to normal but can be
             changed to sandbox
         """
         self.api_base_url = api_base_url
-        self.session = None
+        self.session: OAuth2Session | None = None
 
     # pylint: disable=too-many-locals
     def authenticate(
         self,
         oauth_ident: str,
         oauth_secret: str,
-        save_token_cb,
-        token: Optional[Dict[str, Any]] = None,
+        save_token_cb: Callable[[Any], None],
+        token: dict[str, Any] | None = None,
     ) -> None:
         """
-        Authenticate with the freeagent API
+        Authenticate with the freeagent API.
 
         :param oauth_ident: oauth identifier from the freeagent dev dashboard
         :param oauth_secret: oauth secret from the freeagent dev dashboard
@@ -85,7 +89,8 @@ class FreeAgentBase:
                 scope=[self.api_base_url],
             )
             auth_url, _ = oauth.authorization_url(
-                self.api_base_url + "approve_app", state=state
+                self.api_base_url + "approve_app",
+                state=state,
             )
             # warning so it is still shown if the application has not set up logging
             logger.warning("🔐 Open this URL and authorise the app: %s", auth_url)
@@ -93,11 +98,12 @@ class FreeAgentBase:
 
             auth_code = receive_oauth_code(state, port=port)
             if auth_code is None:
-                raise RuntimeError(
+                message = (
                     "No browser callback received. Check that the redirect URI "
                     f"{callback_uri} is registered for this app and that the "
                     "browser returned to localhost."
                 )
+                raise RuntimeError(message)
 
             authorization_response = f"{callback_uri}?code={auth_code}&state={state}"
             token = oauth.fetch_token(
@@ -107,14 +113,15 @@ class FreeAgentBase:
             )
             save_token_cb(token)
         else:
-            raise ValueError("Need oauth_secret, or oauth_token")
+            message = "Need oauth_secret, or oauth_token"
+            raise ValueError(message)
 
         self.session = oauth
         self.session.headers.update(
             {
                 "Accept": "application/json",
                 "Content-Type": "application/json",
-            }
+            },
         )
 
         # Get user info and log it
@@ -128,9 +135,9 @@ class FreeAgentBase:
             last_name,
         )
 
-    def _request(self, method: str, url: str, **kwargs: Any) -> Any:
+    def _request(self, method: str, url: str, **kwargs: Any) -> Any:  # noqa: ANN401
         """
-        Send a request, waiting as long as freeagent asks when rate limited
+        Send a request, waiting as long as freeagent asks when rate limited.
 
         :param method: session method to call: get, put or post
         :param url: complete url for the request
@@ -140,7 +147,7 @@ class FreeAgentBase:
         send = getattr(self.session, method)
         response = send(url, **kwargs)
         for _ in range(MAX_RATE_LIMIT_RETRIES):
-            if response.status_code != 429:
+            if response.status_code != HTTP_TOO_MANY_REQUESTS:
                 break
             delay = int(response.headers["Retry-After"])
             logger.warning("⏳ FreeAgent rate limit reached, waiting %s seconds", delay)
@@ -148,9 +155,11 @@ class FreeAgentBase:
             response = send(url, **kwargs)
         return response
 
-    def serialize_for_api(self, obj) -> Dict[str, Any]:
+    def serialize_for_api(self, obj: Any) -> dict[str, Any]:  # noqa: ANN401
         """
-        Convert dataclasses or dicts with Decimal, date, etc. into plain API-compatible dicts
+        Convert dataclasses or dicts into plain API-compatible dicts.
+
+        Decimal, date and datetime values become strings.
 
         :param obj: dataclass or dict to convert
 
@@ -158,11 +167,9 @@ class FreeAgentBase:
         """
         return serialize_for_api(obj)
 
-    def get_api(
-        self, endpoint: str, params: Optional[Dict[str, Any]] = None
-    ) -> List[Any]:
+    def get_api(self, endpoint: str, params: dict[str, Any] | None = None) -> list[Any]:
         """
-        Perform an API get request, handling pagination
+        Perform an API get request, handling pagination.
 
         :param endpoint: end part of the endpoint URL
         :param params: dict of "Name": Value entries for request to process into URL
@@ -181,7 +188,7 @@ class FreeAgentBase:
         response.raise_for_status()
         json_data = response.json()
 
-        key = endpoint.split("/")[-1]
+        key = endpoint.rsplit("/", maxsplit=1)[-1]
         class_name = singularize(key)
 
         if not isinstance(json_data, dict) or key not in json_data:
@@ -200,7 +207,9 @@ class FreeAgentBase:
             while True:
                 params["page"] = page
                 response = self._request(
-                    "get", self.api_base_url + endpoint, params=params
+                    "get",
+                    self.api_base_url + endpoint,
+                    params=params,
                 )
                 response.raise_for_status()
                 json_data = response.json()
@@ -211,7 +220,7 @@ class FreeAgentBase:
                         [
                             make_dataclass_from_dict(class_name, item)
                             for item in current_items
-                        ]
+                        ],
                     )
 
                     if len(current_items) < per_page:
@@ -223,9 +232,9 @@ class FreeAgentBase:
 
         return items
 
-    def put_api(self, url: str, root: str, updates: Any) -> None:
+    def put_api(self, url: str, root: str, updates: Any) -> None:  # noqa: ANN401
         """
-        Perform an API put request
+        Perform an API put request.
 
         :param url: complete url for put request
         :param root: first part of payload
@@ -235,12 +244,18 @@ class FreeAgentBase:
         """
         payload = {root: updates}
         response = self._request("put", url, json=payload)
-        if response.status_code != 200:
-            raise RuntimeError(f"PUT failed {response.status_code}: {response.text}")
+        if response.status_code != HTTP_OK:
+            message = f"PUT failed {response.status_code}: {response.text}"
+            raise RuntimeError(message)
 
-    def post_api(self, endpoint: str, root: str, payload: Any) -> Dict[str, Any]:
+    def post_api(
+        self,
+        endpoint: str,
+        root: str,
+        payload: Any,  # noqa: ANN401
+    ) -> dict[str, Any]:
         """
-        Perform an API post request
+        Perform an API post request.
 
         :param endpoint: end part of url endpoint
         :param root: first part of payload
@@ -250,6 +265,8 @@ class FreeAgentBase:
         """
         data = {root: payload}
         response = self._request("post", self.api_base_url + endpoint, json=data)
-        if response.status_code not in (200, 201):
-            raise RuntimeError(f"POST failed {response.status_code}: {response.text}")
-        return response.json()
+        if response.status_code not in (HTTP_OK, HTTP_CREATED):
+            message = f"POST failed {response.status_code}: {response.text}"
+            raise RuntimeError(message)
+        result: dict[str, Any] = response.json()
+        return result

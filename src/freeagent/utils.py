@@ -1,18 +1,24 @@
-"""This module provides utility functions for the FreeAgent API client."""
+"""Utility functions for the FreeAgent API client."""
 
-from dataclasses import asdict, is_dataclass, make_dataclass
-from decimal import Decimal
-from datetime import date, datetime
-from functools import lru_cache
-from logging import Logger
-from typing import Optional, Any
+from __future__ import annotations
+
 import keyword
 import re
+from dataclasses import asdict, is_dataclass, make_dataclass
+from datetime import date, datetime
+from decimal import Decimal
+from functools import cache
+from typing import TYPE_CHECKING, Any, Optional, cast
+
+if TYPE_CHECKING:
+    from logging import Logger
+
+_IES = "ies"
 
 
-def log_or_print(logger: Logger, message: str, *args: Any) -> None:
+def log_or_print(logger: Logger, message: str, *args: Any) -> None:  # noqa: ANN401
     """
-    Log an info message, or print it if the application has not set up logging
+    Log an info message, or print it if the application has not set up logging.
 
     :param logger: logger of the calling module
     :param message: message with %s style placeholders
@@ -21,18 +27,19 @@ def log_or_print(logger: Logger, message: str, *args: Any) -> None:
     if logger.hasHandlers():
         logger.info(message, *args, stacklevel=2)
     else:
-        print(message % args)
+        # The application has set up no logging handlers, so print instead
+        print(message % args)  # noqa: T201
 
 
-def _infer_type(value: Any) -> Any:
+def _infer_type(value: Any) -> Any:  # noqa: ANN401
     """
-    Infer the type of a value
+    Infer the type of a value.
 
     :param value: The value to guess the type of
 
     :return: The type of the value
     """
-    inferred_type = Any
+    inferred_type: Any = Any
     if isinstance(value, bool):
         inferred_type = bool
     elif isinstance(value, int):
@@ -58,9 +65,9 @@ def _infer_type(value: Any) -> Any:
     return inferred_type
 
 
-def _convert_value(value: Any, target_type: Any) -> Any:
+def _convert_value(value: Any, target_type: Any) -> Any:  # noqa: ANN401
     """
-    Convert a value to a target type
+    Convert a value to a target type.
 
     :param value: The value to convert
     :param target_type: The type to convert to
@@ -72,7 +79,8 @@ def _convert_value(value: Any, target_type: Any) -> Any:
     if target_type is Decimal:
         return Decimal(value)
     if target_type is date:
-        return datetime.strptime(value, "%Y-%m-%d").date()
+        # FreeAgent dates carry no time zone
+        return datetime.strptime(value, "%Y-%m-%d").date()  # noqa: DTZ007
     if target_type is datetime:
         return datetime.fromisoformat(value.replace("Z", "+00:00"))
     return value
@@ -80,7 +88,7 @@ def _convert_value(value: Any, target_type: Any) -> Any:
 
 def _field_name(name: str) -> str:
     """
-    Return a dataclass-safe field name, adding a trailing underscore to keywords
+    Return a dataclass-safe field name, adding a trailing underscore to keywords.
 
     :param name: the key from the API response
 
@@ -89,10 +97,13 @@ def _field_name(name: str) -> str:
     return f"{name}_" if keyword.iskeyword(name) else name
 
 
-@lru_cache(maxsize=None)
-def _dataclass_for(class_name: str, fields: tuple) -> type:
+@cache
+def _dataclass_for(
+    class_name: str,
+    fields: tuple[tuple[str, Any, Any], ...],
+) -> type[Any]:
     """
-    Return the dataclass for a name and field set, creating it once and reusing it
+    Return the dataclass for a name and field set, creating it once and reusing it.
 
     :param class_name: The name to use for the dataclass
     :param fields: tuple of (name, type, default) entries
@@ -102,11 +113,16 @@ def _dataclass_for(class_name: str, fields: tuple) -> type:
     return make_dataclass(class_name, list(fields))
 
 
-def make_dataclass_from_dict(class_name: str, data: dict, field_types: dict = None):
+def make_dataclass_from_dict(
+    class_name: str,
+    data: dict[str, Any],
+    field_types: dict[str, Any] | None = None,
+) -> Any:  # noqa: ANN401
     """
     Dynamically create a dataclass from a dictionary, with optional type conversions.
 
-    Dataclasses are cached by name and fields, so items with the same shape share a class.
+    Dataclasses are cached by name and fields, so items with the same shape
+    share a class.
 
     :param class_name: The name to use for the dataclass
     :param data: The data to turn into a dataclass
@@ -139,22 +155,24 @@ def make_dataclass_from_dict(class_name: str, data: dict, field_types: dict = No
             k: v
             for k, v in converted_data.items()
             if k in data_class.__dataclass_fields__
-        }
+        },
     )
 
 
-def serialize_for_api(obj) -> dict:
+def serialize_for_api(obj: Any) -> dict[str, Any]:  # noqa: ANN401
     """
-    Convert dataclasses or dicts with Decimal, date, etc. into plain API-compatible dicts
+    Convert dataclasses or dicts into plain API-compatible dicts.
+
+    Decimal, date and datetime values become strings.
 
     :param obj: dataclass or dict to convert
 
     :return: API-compatible dict
     """
     if is_dataclass(obj):
-        obj = asdict(obj)
+        obj = asdict(cast("Any", obj))
 
-    def convert(val):
+    def convert(val: Any) -> Any:  # noqa: ANN401
         if isinstance(val, Decimal):
             return str(val)
         if isinstance(val, (date, datetime)):
@@ -179,8 +197,8 @@ def singularize(word: str) -> str:
 
     :return: singular form (e.g. 'bank_transaction')
     """
-    if word.endswith("ies") and len(word) > 3:
-        return word[:-3] + "y"
+    if word.endswith(_IES) and len(word) > len(_IES):
+        return word[: -len(_IES)] + "y"
     if word.endswith(("ses", "xes", "zes", "ches", "shes")):
         return word[:-2]
     if word.endswith("ss"):
@@ -188,9 +206,9 @@ def singularize(word: str) -> str:
     return word.rstrip("s")
 
 
-def list_to_dataclasses(class_name: str, data_list: list) -> list:
+def list_to_dataclasses(class_name: str, data_list: list[Any]) -> list[Any]:
     """
-    Convert a list of dictionaries to a list of dataclasses
+    Convert a list of dictionaries to a list of dataclasses.
 
     :param class_name: name of the dataclass
     :param data_list: list of dictionaries

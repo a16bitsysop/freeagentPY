@@ -39,7 +39,8 @@ Try again.</p>
 
 
 class _OAuthCallbackHandler(http.server.BaseHTTPRequestHandler):
-    """Handle a single GET hit from the provider's browser redirect.
+    """
+    Handle a single GET hit from the provider's browser redirect.
 
     The expected ``state`` and captured ``code`` live on the class so they
     survive per-request instantiation without extra server plumbing.
@@ -59,7 +60,9 @@ class _OAuthCallbackHandler(http.server.BaseHTTPRequestHandler):
             self.__class__.code = code
             self._respond(200, _SUCCESS_PAGE)
             threading.Thread(
-                target=self.server.shutdown, name="oauth-shutdown", daemon=True
+                target=self.server.shutdown,
+                name="oauth-shutdown",
+                daemon=True,
             ).start()
         else:
             self._respond(400, _ERROR_PAGE)
@@ -72,8 +75,9 @@ class _OAuthCallbackHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # The base class fixes the parameter names and this override ignores them.
     # pylint: disable=redefined-builtin
-    def log_message(self, format: str, *args: object) -> None:
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002, ARG002
         """Keep the console quiet; the calling code reports the outcome."""
         return
 
@@ -93,7 +97,8 @@ def callback_port() -> int:
 
 
 def redirect_uri(port: int = DEFAULT_PORT, callback_path: str = "") -> str:
-    """Return the redirect URI the provider must send the browser to.
+    """
+    Return the redirect URI the provider must send the browser to.
 
     ``callback_path`` is appended to the root URL and, if it does not start
     with a slash, one is added (e.g. ``callback`` -> ``/callback``).
@@ -112,7 +117,8 @@ def receive_oauth_code(
     port: int | None = None,
     timeout: int = DEFAULT_TIMEOUT,
 ) -> str | None:
-    """Wait for the OAuth redirect to arrive on the loopback server.
+    """
+    Wait for the OAuth redirect to arrive on the loopback server.
 
     Runs the callback server in a background thread and blocks until the
     provider's browser redirect delivers a ``code`` whose ``state`` matches.
@@ -126,13 +132,16 @@ def receive_oauth_code(
         server = _OAuthCallbackServer((LOOPBACK_HOST, port), state)
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
-            raise RuntimeError(
+            message = (
                 f"Port {port} is already in use on 127.0.0.1 - stop the "
                 "other listener, or set OAUTH_PORT to a free port."
-            ) from exc
+            )
+            raise RuntimeError(message) from exc
         raise
     thread = threading.Thread(
-        target=server.serve_forever, name="oauth-callback", daemon=True
+        target=server.serve_forever,
+        name="oauth-callback",
+        daemon=True,
     )
     thread.start()
     try:

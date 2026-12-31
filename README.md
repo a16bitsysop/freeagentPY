@@ -17,16 +17,19 @@ from freeagent import FreeAgent
 
 TOKEN_PATH = Path.home() / ".config" / "freeagent" / "token.json"
 
+
 def _load_token():
     try:
         return json.loads(TOKEN_PATH.read_text())
     except (FileNotFoundError, json.JSONDecodeError):
         return None
 
+
 def _save_token(token_data):
     # save the token
     TOKEN_PATH.parent.mkdir(parents=True, exist_ok=True)
     TOKEN_PATH.write_text(json.dumps(token_data, indent=2))
+
 
 client_id = environ["FREEAGENT_ID"]
 client_secret = environ["FREEAGENT_SECRET"]

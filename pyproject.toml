@@ -25,8 +25,10 @@ dev = [
     "pytest",
 ]
 lint = [
-    "black",
+    "mypy",
     "pylint",
+    "ruff",
+    "types-requests-oauthlib",
 ]
 docs = [
     "furo",                       # HTML theme
@@ -48,3 +50,50 @@ pythonpath = ["src"]
 output-format = "colorized"
 verbose = true
 ignore-patterns = ["_version.py"]
+
+[tool.pylint.classes]
+# pytest's xunit-style setup hook assigns the instance attributes each test needs,
+# which is what pylint already allows setUp to do for unittest
+defining-attr-methods = [
+    "__init__",
+    "__new__",
+    "setUp",
+    "asyncSetUp",
+    "__post_init__",
+    "setup_method",
+]
+
+[tool.ruff]
+# The line length black used, so ruff format keeps the existing layout
+line-length = 88
+
+[tool.ruff.lint]
+# Every rule except the ones in ignore below
+select = ["ALL"]
+ignore = [
+    "CPY001",  # not relevant: the MIT LICENSE file is the project's copyright notice
+    "D203",  # incompatible with D211: no blank line before a class docstring
+    "D212",  # incompatible with D213: a multi-line summary stays on the second line
+    "FBT",  # boolean parameters: every caller passes them by keyword
+    "S101",  # asserts: kept off to match LRBKA-freeagent
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests call private helpers on purpose, assert on expected counts and status
+# codes, and build a dummy payload whose __init__ needs no docstring
+"tests/*" = ["D107", "PLR2004", "SLF001"]
+# The Sphinx configuration is a script, not a package
+"docs/*" = ["INP001"]
+
+[tool.ruff.lint.isort]
+# Keep `from x import a, b as c` in one statement, as the code has always written it
+combine-as-imports = true
+
+[tool.mypy]
+# mypy can no longer target 3.9, the oldest Python this package supports
+python_version = "3.10"
+strict = true
+warn_unused_configs = true
+warn_unused_ignores = true
+show_error_codes = true
+pretty = true

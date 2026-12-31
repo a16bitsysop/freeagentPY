@@ -1,33 +1,31 @@
-"""
-Payload dataclasses used by this module
-"""
+"""Payload dataclasses used by this module."""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
-from decimal import Decimal
-from typing import Optional, Dict
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import date
+    from decimal import Decimal
 
 
 @dataclass
 class ExplanationPayload:
-    """
-    dataclass used to store data for functions
-    """
+    """dataclass used to store data for functions."""
 
     nominal_code: str  # Required
     dated_on: date  # Required
     gross_value: Decimal  # Required
-    description: Optional[str] = None  # Optional
-    bank_transaction: Optional[str] = None  # Required for new explanations
-    attachment: Optional[Dict[str, str]] = None
-    transfer_bank_account: Optional[str] = None
+    description: str | None = None  # Optional
+    bank_transaction: str | None = None  # Required for new explanations
+    attachment: dict[str, str] | None = None
+    transfer_bank_account: str | None = None
 
 
 @dataclass
 class UpdatePayload:
-    """
-    dataclass used to store data for updating an existing explanation
-    """
+    """dataclass used for updating an existing explanation."""
 
     url: str
     payload: ExplanationPayload

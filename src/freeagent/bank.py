@@ -1,11 +1,10 @@
-"""
-This module provides the BankAPI class to retrieve information
-about bank accounts on freeagent
-"""
+"""The BankAPI class, which retrieves information about bank accounts on freeagent."""
+
+from __future__ import annotations
 
 import logging
 from base64 import b64encode
-from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from rich.console import Console
 from rich.table import Table
@@ -13,18 +12,20 @@ from rich.table import Table
 from .payload import ExplanationPayload, UpdatePayload
 from .utils import log_or_print, serialize_for_api
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from . import FreeAgent
+
 logger = logging.getLogger(__name__)
 
 
 class BankAPI:
-    """
-    BankAPI class to retrieve information
-    about bank accounts on freeagent
-    """
+    """Retrieve information about bank accounts on freeagent."""
 
-    def __init__(self, parent):
+    def __init__(self, parent: FreeAgent) -> None:
         """
-        Initialize the BankAPI class
+        Initialize the BankAPI class.
 
         :param parent: the main FreeAgent instance
         """
@@ -32,7 +33,7 @@ class BankAPI:
 
     def _check_file_size(self, path: Path) -> int:
         """
-        Helper function to check file size for attaching files to explanations
+        Check the file size for attaching files to explanations.
 
         :param path: pathlike Path of the file to check
 
@@ -42,14 +43,13 @@ class BankAPI:
         max_attachment_size = 5 * 1024 * 1024  # 5 MB
         size = path.stat().st_size
         if size > max_attachment_size:
-            raise ValueError(
-                f"Attachment too large ({size} bytes). Max allowed is 5 MB."
-            )
+            message = f"Attachment too large ({size} bytes). Max allowed is 5 MB."
+            raise ValueError(message)
         return size
 
     def _encode_file_base64(self, path: Path) -> str:
         """
-        Encode the passed file as base64 after checking size
+        Encode the passed file as base64 after checking size.
 
         :param path: pathlike Path of the file to encode
 
@@ -61,7 +61,7 @@ class BankAPI:
 
     def _get_filetype(self, filename: Path) -> str:
         """
-        Guess the filetype based on dot extension of name
+        Guess the filetype based on dot extension of name.
 
         :param filename: pathlike Path of the file to guess
 
@@ -78,13 +78,18 @@ class BankAPI:
         # Guess FreeAgent content type
         content_type = allowed_types.get(filename.suffix.lower())
         if not content_type:
-            raise ValueError(f"Unsupported file type for FreeAgent: {filename.suffix}")
+            message = f"Unsupported file type for FreeAgent: {filename.suffix}"
+            raise ValueError(message)
 
         return content_type
 
-    def _attachment_data(self, path: Path, description: str = None) -> dict:
+    def _attachment_data(
+        self,
+        path: Path,
+        description: str | None = None,
+    ) -> dict[str, str]:
         """
-        Build the attachment entry freeagent expects for a file
+        Build the attachment entry freeagent expects for a file.
 
         :param path: path of the file to attach
         :param description: optional description to use for the file on freeagent
@@ -98,9 +103,9 @@ class BankAPI:
             "description": description or "Attachment",
         }
 
-    def _upload_attachment(self, url: str, attachment: dict):
+    def _upload_attachment(self, url: str, attachment: dict[str, str]) -> None:
         """
-        Upload an attachment to an existing explanation on freeagent
+        Upload an attachment to an existing explanation on freeagent.
 
         :param url: url of the bank transaction explanation
         :param attachment: dict of the attachment
@@ -108,9 +113,14 @@ class BankAPI:
         endpoint = url.removeprefix(self.parent.api_base_url)
         self.parent.post_api(f"{endpoint}/attachments", "attachments", [attachment])
 
-    def add_attachment(self, url: str, path: Path, description: str = None):
+    def add_attachment(
+        self,
+        url: str,
+        path: Path,
+        description: str | None = None,
+    ) -> None:
         """
-        Attach a file to an explanation which is already on freeagent
+        Attach a file to an explanation which is already on freeagent.
 
         :param url: url attribute of the bank transaction explanation
         :param path: path of the file to attach
@@ -119,10 +129,14 @@ class BankAPI:
         self._upload_attachment(url, self._attachment_data(path, description))
 
     def attach_file_to_explanation(
-        self, payload: ExplanationPayload, path: Path, description: str = None
-    ):
+        self,
+        payload: ExplanationPayload,
+        path: Path,
+        description: str | None = None,
+    ) -> None:
         """
-        Attach a file to an existing ExplanationPayload
+        Attach a file to an existing ExplanationPayload.
+
         freeagent supports:
 
         - image/x-png
@@ -138,10 +152,13 @@ class BankAPI:
         payload.attachment = self._attachment_data(path, description)
 
     def explain_transaction(
-        self, tx_obj: ExplanationPayload, printout: bool = True, dryrun: bool = False
-    ):
+        self,
+        tx_obj: ExplanationPayload,
+        printout: bool = True,
+        dryrun: bool = False,
+    ) -> None:
         """
-        Post the explanation to freeagent in the passed ExplanationPayload tx_obj
+        Post the explanation to freeagent in the passed ExplanationPayload tx_obj.
 
         :param tx_obj: ExplanationPayload to use
         :param printout: Log the description and gross value
@@ -174,9 +191,9 @@ class BankAPI:
         tx_obj: ExplanationPayload,
         printout: bool = True,
         dryrun: bool = False,
-    ):
+    ) -> None:
         """
-        Update an existing explanation on freeagent with the passed url
+        Update an existing explanation on freeagent with the passed url.
 
         :param url: url attribute of the bank transaction explanation to change
         :param tx_obj: ExplanationPayload to use for updating the explanation
@@ -200,7 +217,7 @@ class BankAPI:
 
     def _transaction_account_name(self, url: str) -> str:
         """
-        Return the name of the bank account holding a bank transaction
+        Return the name of the bank account holding a bank transaction.
 
         :param url: url of the bank transaction
 
@@ -210,14 +227,21 @@ class BankAPI:
         bank_uri = bank_tx[0].bank_transaction["bank_account"]
         return self.parent.bank_account.get_name_by_uri(bank_uri)
 
-    def explain_list(self, items: list, dryrun: bool = False, separator: str = None):
+    def explain_list(
+        self,
+        items: list[ExplanationPayload | UpdatePayload],
+        dryrun: bool = False,
+        separator: str | None = None,
+    ) -> None:
         """
-        Iterate through a list of UpdatePayload or ExplanationPayload and call
-        explain_update or explain_transaction accordingly.
+        Iterate through a list of UpdatePayload or ExplanationPayload.
+
+        Calls explain_update or explain_transaction for each item.
 
         :param items: list of UpdatePayload or ExplanationPayload objects
         :param dryrun: if True then do not post to freeagent, only print details
-        :param separator: optional string to replace with newlines in description for table output
+        :param separator: optional string to replace with newlines in description
+            for table output
         """
         table = Table(title="Explanation for transaction")
         table.add_column("Date", style="cyan", no_wrap=True)
@@ -227,17 +251,18 @@ class BankAPI:
         table.add_column("Type", style="blue")
 
         # new items usually share one bank transaction, so only look each up once
-        account_names = {}
+        account_names: dict[str, str] = {}
 
         for item in items:
             if isinstance(item, UpdatePayload):
                 payload = item.payload
                 desc = "Update"
                 bank = self.parent.get_api(
-                    item.url.removeprefix(self.parent.api_base_url)
+                    item.url.removeprefix(self.parent.api_base_url),
                 )
-                bank_uri = bank[0].bank_transaction_explanation["bank_account"]
-                update = self.parent.bank_account.get_name_by_uri(bank_uri)
+                update = self.parent.bank_account.get_name_by_uri(
+                    bank[0].bank_transaction_explanation["bank_account"],
+                )
                 table.title = f"Explanation for {update} transaction"
                 self.explain_update(item.url, payload, printout=False, dryrun=dryrun)
 
@@ -254,13 +279,15 @@ class BankAPI:
                 self.explain_transaction(item, printout=False, dryrun=dryrun)
 
             else:
-                raise ValueError(f"Unknown item type: {type(item)}")
+                # The item is of an unknown type, not an argument of the wrong type
+                message = f"Unknown item type: {type(item)}"
+                raise ValueError(message)  # noqa: TRY004
 
             if getattr(payload, "transfer_bank_account", None):
                 category_display = "Transfer"
             else:
                 category_display = self.parent.category.get_nominal_name(
-                    payload.nominal_code
+                    payload.nominal_code,
                 )
             description = (
                 (payload.description or "").replace(separator, "\n")
@@ -277,9 +304,9 @@ class BankAPI:
         console = Console()
         console.print(table)
 
-    def get_unexplained_transactions(self, account_id: str) -> list:
+    def get_unexplained_transactions(self, account_id: str) -> list[Any]:
         """
-        Return a list of unexplained transaction objects for the bank account with id of account_id
+        Return the unexplained transactions for the bank account with id of account_id.
 
         :param account_id: account id to use, or the whole url
 

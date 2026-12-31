@@ -1,50 +1,47 @@
-"""
-Class for getting freeagent categories
-categories are cached after first run
-"""
+"""Get freeagent categories, which are cached after the first run."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 from .utils import list_to_dataclasses
 
+if TYPE_CHECKING:
+    from . import FreeAgent
+
 
 class CategoryAPI:
-    """
-    The CategoryAPI class
-    """
+    """The CategoryAPI class."""
 
-    def __init__(self, parent):
-        """
-        Initialize the class
-        """
+    def __init__(self, parent: FreeAgent) -> None:
+        """Initialize the class."""
         self.parent = parent  # the main FreeAgent instance
-        self._categories = None
+        self._categories: list[Any] | None = None
 
     @property
-    def categories(self):
-        """
-        Property to lazy load categories
-        """
+    def categories(self) -> list[Any]:
+        """Property to lazy load categories."""
         if self._categories is None:
             response = self.parent.get_api("categories")
             if not response:
                 return []
 
             container = response[0]
-            self._categories = []
+            categories: list[Any] = []
             for value in vars(container).values():
                 if isinstance(value, list):
-                    self._categories.extend(list_to_dataclasses("Category", value))
+                    categories.extend(list_to_dataclasses("Category", value))
+            self._categories = categories
         return self._categories
 
     @categories.setter
-    def categories(self, value):
-        """
-        Setter for categories
-        """
+    def categories(self, value: list[Any]) -> None:
+        """Setter for categories."""
         self._categories = value
 
     def get_desc_id(self, description: str) -> str:
         """
-        Return the category id url for passed category name
+        Return the category id url for passed category name.
 
         :param description: name of category to find
 
@@ -53,12 +50,14 @@ class CategoryAPI:
         """
         for cat in self.categories:
             if description.lower() in cat.description.lower():
-                return cat.url
-        raise ValueError(f"Category with description '{description}' not found.")
+                url: str = cat.url
+                return url
+        message = f"Category with description '{description}' not found."
+        raise ValueError(message)
 
     def get_desc_nominal_code(self, description: str) -> str:
         """
-        Return the nominal code for a given category description
+        Return the nominal code for a given category description.
 
         :param description: The description of the category
 
@@ -67,12 +66,14 @@ class CategoryAPI:
         """
         for cat in self.categories:
             if description.lower() in cat.description.lower():
-                return cat.nominal_code
-        raise ValueError(f"Category with description '{description}' not found.")
+                nominal_code: str = cat.nominal_code
+                return nominal_code
+        message = f"Category with description '{description}' not found."
+        raise ValueError(message)
 
-    def get_nominal_code_id(self, nominal_code: int) -> str:
+    def get_nominal_code_id(self, nominal_code: int | str) -> str:
         """
-        Get category id url from nominal code
+        Get category id url from nominal code.
 
         :param nominal_code: nominal code of category to find
 
@@ -81,12 +82,14 @@ class CategoryAPI:
         """
         for cat in self.categories:
             if str(nominal_code) == cat.nominal_code:
-                return cat.url
-        raise ValueError(f"Category with nominal code '{nominal_code}' not found.")
+                url: str = cat.url
+                return url
+        message = f"Category with nominal code '{nominal_code}' not found."
+        raise ValueError(message)
 
-    def get_nominal_name(self, nominal_code: int) -> str:
+    def get_nominal_name(self, nominal_code: int | str) -> str:
         """
-        Get category name from nominal code
+        Get category name from nominal code.
 
         :param nominal_code: nominal code of category to find
 
@@ -95,5 +98,7 @@ class CategoryAPI:
         """
         for cat in self.categories:
             if str(nominal_code) == cat.nominal_code:
-                return cat.description
-        raise ValueError(f"Category with nominal code '{nominal_code}' not found.")
+                name: str = cat.description
+                return name
+        message = f"Category with nominal code '{nominal_code}' not found."
+        raise ValueError(message)
