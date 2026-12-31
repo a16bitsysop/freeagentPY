@@ -13,7 +13,7 @@ dependencies = [
     "requests-oauthlib",
     "rich",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 
 [project.urls]
 Home = "https://github.com/a16bitsysop/freeagentPY"
@@ -90,7 +90,7 @@ ignore = [
 combine-as-imports = true
 
 [tool.mypy]
-# mypy can no longer target 3.9, the oldest Python this package supports
+# The oldest Python this package supports
 python_version = "3.10"
 strict = true
 warn_unused_configs = true

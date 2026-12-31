@@ -8,7 +8,7 @@ from dataclasses import asdict, is_dataclass, make_dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from functools import cache
-from typing import TYPE_CHECKING, Any, Optional, cast
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from logging import Logger
@@ -137,7 +137,7 @@ def make_dataclass_from_dict(
     final_field_types = {**inferred_types, **field_types}
 
     fields_to_create = tuple(
-        (_field_name(name), Optional[f_type], None)
+        (_field_name(name), f_type | None, None)
         for name, f_type in final_field_types.items()
         if name.isidentifier()
     )
