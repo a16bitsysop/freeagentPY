@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6
+
+### Fixed
+
+- fixed oauth authorisation
+
 ## 0.5
 
 ### Added
