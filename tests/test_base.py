@@ -247,27 +247,40 @@ class TestFreeAgentBase:
         save_cb.assert_not_called()
 
     def test_authenticate_loopback(self, caplog: pytest.LogCaptureFixture) -> None:
-        """Test the interactive loopback callback flow."""
+        """Test the interactive loopback callback flow exchanges the code."""
         user = MagicMock(user={"first_name": "Ada", "last_name": "Lovelace"})
+        response = MagicMock(
+            status_code=200,
+            headers={},
+            text='{"access_token": "new", "token_type": "Bearer"}',
+        )
         save_cb = MagicMock()
         with (
             caplog.at_level(logging.WARNING, logger="freeagent.base"),
+            patch.dict("os.environ", {"OAUTH_PORT": "8080"}),
             patch("freeagent.base.open_browser"),
             patch(
                 "freeagent.base.receive_oauth_code",
                 return_value="auth123",
             ) as mock_receive,
             patch(
-                "freeagent.base.OAuth2Session.fetch_token",
-                return_value={"access_token": "new"},
-            ) as mock_fetch,
+                "freeagent.base.OAuth2Session.request",
+                return_value=response,
+            ) as request,
             patch.object(self.api, "get_api", return_value=[user]),
         ):
             self.api.authenticate("ident", "secret", save_cb)
 
         mock_receive.assert_called_once()
-        mock_fetch.assert_called_once()
-        save_cb.assert_called_once_with({"access_token": "new"})
+        sent = request.call_args.kwargs
+        assert sent["url"] == "https://api.freeagent.com/v2/token_endpoint"
+        assert sent["data"] == {
+            "grant_type": "authorization_code",
+            "code": "auth123",
+            "redirect_uri": "http://localhost:8080/callback",
+        }
+        save_cb.assert_called_once()
+        assert save_cb.call_args.args[0].get("access_token") == "new"
         assert "approve_app" in caplog.messages[0]
 
     def test_authenticate_loopback_honours_oauth_port(self) -> None:

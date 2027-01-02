@@ -105,10 +105,12 @@ class FreeAgentBase:
                 )
                 raise RuntimeError(message)
 
-            authorization_response = f"{callback_uri}?code={auth_code}&state={state}"
+            # The code is exchanged directly, as oauthlib refuses to parse an
+            # authorization response that is not https and a loopback redirect
+            # is http by design. receive_oauth_code has already checked state.
             token = oauth.fetch_token(
                 token_url,
-                authorization_response=authorization_response,
+                code=auth_code,
                 client_secret=oauth_secret,
             )
             save_token_cb(token)
